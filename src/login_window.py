@@ -10,7 +10,7 @@ from twitch_api import LOGIN_URL, extract_token
 def run_login(out_path: str) -> None:
     import webview
 
-    win = webview.create_window("Login na Twitch — RubinOT Live Coins", LOGIN_URL,
+    win = webview.create_window("Login na Twitch — RubinOTWatcher", LOGIN_URL,
                                 width=520, height=780)
 
     def watcher():

@@ -1,4 +1,4 @@
-"""RubinOT Live Coins — ponto de entrada."""
+"""RubinOTWatcher — ponto de entrada."""
 from __future__ import annotations
 
 import logging
@@ -77,7 +77,7 @@ class App:
         for acc in self.config.accounts:
             if acc.get("enabled", True):
                 self.start_miner(acc["user_id"])
-        self.log.info("RubinOT Live Coins iniciado. %d conta(s), %d canal(is).",
+        self.log.info("RubinOTWatcher iniciado. %d conta(s), %d canal(is).",
                       len(self.config.accounts), len(self.config.channels))
 
     # ------------------------------------------------------------ mineradores
@@ -226,7 +226,7 @@ class App:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Sair", lambda *_: self.cmd.put(("quit", None))),
         )
-        self.tray = pystray.Icon("TwitchDropsLite", self._icons[True], APP_TITLE, menu)
+        self.tray = pystray.Icon("RubinOTWatcher", self._icons[True], APP_TITLE, menu)
         self.tray.run_detached()
 
     def update_tray(self, snaps: list[dict]) -> None:

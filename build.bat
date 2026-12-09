@@ -1,10 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Build - RubinOT Live Coins
+title Build - RubinOTWatcher
 
 echo ==================================================
-echo   RubinOT Live Coins - gerando o executavel (.exe)
+echo   RubinOTWatcher - gerando o executavel (.exe)
 echo ==================================================
 echo.
 
@@ -49,7 +49,7 @@ if not exist assets mkdir assets
 echo.
 echo Empacotando com PyInstaller (pode levar 1-2 minutos)...
 "%VPY%" -m PyInstaller --noconfirm --clean --onefile --windowed ^
-    --name RubinOTLiveCoins ^
+    --name RubinOTWatcher ^
     --icon assets\icon.ico ^
     --paths src ^
     --hidden-import pystray._win32 ^
@@ -59,9 +59,9 @@ echo Empacotando com PyInstaller (pode levar 1-2 minutos)...
 
 echo.
 echo ==================================================
-echo   PRONTO!  Executavel em:  dist\RubinOTLiveCoins.exe
+echo   PRONTO!  Executavel em:  dist\RubinOTWatcher.exe
 echo ==================================================
-echo Voce pode mover o .exe para onde quiser (ex.: C:\Programas\RubinOTLiveCoins\).
+echo Voce pode mover o .exe para onde quiser (ex.: C:\Programas\RubinOTWatcher\).
 echo Se mover depois de configurar o "iniciar com o Windows", abra o .exe uma vez
 echo no novo lugar para atualizar o atalho de inicializacao.
 echo.

@@ -5,7 +5,8 @@ import os
 import sys
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-VALUE_NAME = "TwitchDropsLite"
+VALUE_NAME = "RubinOTWatcher"
+LEGACY_VALUE_NAME = "TwitchDropsLite"  # autostart do nome antigo, removido na migração
 
 
 def _command() -> str:
@@ -24,6 +25,10 @@ def set_enabled(enabled: bool) -> None:
         return
     import winreg
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        try:
+            winreg.DeleteValue(key, LEGACY_VALUE_NAME)
+        except FileNotFoundError:
+            pass
         if enabled:
             winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, _command())
         else:

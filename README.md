@@ -1,4 +1,4 @@
-# RubinOT Live Coins
+# RubinOTWatcher
 
 Programa leve para Windows que "assiste" lives da Twitch em segundo plano para
 acumular **Live Coins do RubinOT**, sem precisar deixar o navegador aberto.
@@ -41,7 +41,7 @@ Se depois de uns 15 min com o personagem online as Live Coins não subirem, mude
 1. Instale o **Python 3.12** em <https://www.python.org/downloads/>.
    Na instalação, marque **"Add python.exe to PATH"**.
 2. Dê dois cliques em **`build.bat`**.
-3. Depois de 1–3 minutos, abre a pasta `dist` com o **`RubinOTLiveCoins.exe`**.
+3. Depois de 1–3 minutos, abre a pasta `dist` com o **`RubinOTWatcher.exe`**.
 4. Mova o .exe para onde quiser e abra.
 
 > O Windows SmartScreen ou o antivírus podem desconfiar do .exe na primeira vez

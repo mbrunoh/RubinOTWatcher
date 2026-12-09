@@ -1,6 +1,6 @@
-"""Configuração persistente do RubinOT Live Coins.
+"""Configuração persistente do RubinOTWatcher.
 
-Tudo fica em %APPDATA%\\TwitchDropsLite\\config.json.
+Tudo fica em %APPDATA%\\RubinOTWatcher\\config.json.
 Os tokens das contas são criptografados com o DPAPI do Windows
 (só o seu usuário do Windows consegue descriptografar).
 """
@@ -13,8 +13,9 @@ import os
 import sys
 import threading
 
-APP_NAME = "TwitchDropsLite"
-APP_TITLE = "RubinOT Live Coins"
+APP_NAME = "RubinOTWatcher"
+APP_TITLE = "RubinOTWatcher"
+LEGACY_APP_NAME = "TwitchDropsLite"  # nome antigo; pasta e autostart são migrados na abertura
 APP_VERSION = "1.3.0"
 REQUIRED_TITLE = "!rubinot"
 
@@ -33,13 +34,35 @@ DEFAULT_SETTINGS = {
 }
 
 
+def _app_data_base() -> str:
+    return os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
+
+
 def data_dir() -> str:
-    base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
-    path = os.path.join(base, APP_NAME)
+    path = os.path.join(_app_data_base(), APP_NAME)
     os.makedirs(path, exist_ok=True)
     return path
 
 
+def migrate_legacy_data() -> None:
+    """Primeira abertura após a renomeação: copia a config do nome antigo.
+
+    Os tokens continuam válidos porque o DPAPI vincula a criptografia ao
+    usuário do Windows, não à pasta. A pasta antiga fica intacta como backup.
+    """
+    import shutil
+    legacy_dir = os.path.join(_app_data_base(), LEGACY_APP_NAME)
+    legacy_cfg = os.path.join(legacy_dir, "config.json")
+    new_cfg = os.path.join(data_dir(), "config.json")
+    if os.path.exists(new_cfg) or not os.path.exists(legacy_cfg):
+        return
+    try:
+        shutil.copy2(legacy_cfg, new_cfg)
+    except OSError:
+        pass
+
+
+migrate_legacy_data()
 CONFIG_PATH = os.path.join(data_dir(), "config.json")
 LOG_PATH = os.path.join(data_dir(), "app.log")
 
