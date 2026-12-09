@@ -16,7 +16,7 @@ import threading
 APP_NAME = "RubinOTWatcher"
 APP_TITLE = "RubinOTWatcher"
 LEGACY_APP_NAME = "TwitchDropsLite"  # nome antigo; pasta e autostart são migrados na abertura
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 REQUIRED_TITLE = "!rubinot"
 
 DEFAULT_SETTINGS = {
@@ -139,6 +139,7 @@ class Config:
             "settings": dict(DEFAULT_SETTINGS),
             "gql_hashes": {},        # sobrescrever hashes de GQL se a Twitch mudar algo
             "boosts": {},            # canal -> boost manual válido até (timestamp)
+            "stats": {},             # user_id -> {"total_sec": int, "updated_at": float}
         }
         self.load()
 
@@ -157,7 +158,7 @@ class Config:
                 except OSError:
                     pass
                 return
-            for key in ("channels", "accounts", "gql_hashes", "boosts"):
+            for key in ("channels", "accounts", "gql_hashes", "boosts", "stats"):
                 if key in loaded:
                     self.data[key] = loaded[key]
             settings = dict(DEFAULT_SETTINGS)
@@ -225,6 +226,21 @@ class Config:
     def update_settings(self, **kwargs) -> None:
         with self._lock:
             self.data["settings"].update(kwargs)
+            self.save()
+
+    # ---- estatísticas persistidas (tempo assistido acumulado por conta) ----
+    @property
+    def stats(self) -> dict:
+        with self._lock:
+            return copy.deepcopy(self.data.get("stats", {}))
+
+    def set_account_stats(self, user_id: str, total_sec: int) -> None:
+        if not user_id:
+            return
+        import time as _t
+        with self._lock:
+            stats = self.data.setdefault("stats", {})
+            stats[user_id] = {"total_sec": int(total_sec), "updated_at": _t.time()}
             self.save()
 
     @property

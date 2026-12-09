@@ -35,7 +35,13 @@ class QueueLogHandler(logging.Handler):
             pass
 
 
+def _excepthook(exc_type, exc, tb) -> None:
+    """Garante que crash de startup/mainthread vá para o log, não para o vazio."""
+    logging.getLogger("app").critical("Exceção não tratada", exc_info=(exc_type, exc, tb))
+
+
 def setup_logging(q: queue.Queue) -> None:
+    sys.excepthook = _excepthook
     fmt = logging.Formatter("[%(asctime)s] [%(name)s] %(message)s", "%d/%m %H:%M:%S")
     root = logging.getLogger()
     root.setLevel(logging.INFO)

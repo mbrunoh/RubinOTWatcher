@@ -15,6 +15,7 @@ WATCH_INTERVAL = 20        # s entre "batidas" de visualização
 POINTS_INTERVAL = 90       # s entre checagens do baú de pontos
 SPADE_INTERVAL = 60        # s entre eventos "minuto assistido"
 VALIDATE_INTERVAL = 3600   # s entre validações do token
+STATS_PERSIST_INTERVAL = 60  # s entre gravações do tempo assistido acumulado
 
 
 _BOOST3 = re.compile(r"(?<![a-z0-9])(3x|x3|triplo|triple)(?![a-z0-9])", re.I)
@@ -61,6 +62,9 @@ class Miner(threading.Thread):
         self.current: str | None = None
         self.sess: dict = {}
         self.total_watched = 0
+        _stats = (config.stats or {}).get(user_id) if hasattr(config, "stats") else None
+        self.persisted_watched = int((_stats or {}).get("total_sec") or 0)
+        self._last_persisted = 0.0
         self.state = "iniciando"
         self.state_text = "Iniciando…"
         self._t = {"online": 0.0, "watch": 0.0, "points": 0.0,
@@ -80,9 +84,11 @@ class Miner(threading.Thread):
                 "mode": self.sess.get("mode", ""),
                 "watched_sec": int(self.sess.get("watched", 0) + pending),
                 "total_sec": int(self.total_watched + pending),
+                "persisted_sec": int(self.persisted_watched),
                 "paused": self.paused.is_set(),
                 "chat": self._chat_state(),
-                "channels": {k: dict(v) for k, v in self.channels.items()},
+                "channels": {k: {**v, "reason": self._channel_reason(k)}
+                             for k, v in self.channels.items()},
                 "skipped": dict(self.skipped),
             }
 
@@ -90,6 +96,19 @@ class Miner(threading.Thread):
         self.stop_event.set()
         if self.chat:
             self.chat.stop()
+        self._flush_stats()
+
+    def _flush_stats(self) -> None:
+        """Grava o total acumulado (sessão + já persistido) no config.json."""
+        try:
+            self.commit_watch_time()
+            total = int(self.persisted_watched + self.total_watched)
+            if total != self.persisted_watched:
+                self.config.set_account_stats(self.user_id, total)
+                self.persisted_watched = total
+            self._last_persisted = self.now()
+        except Exception:
+            self.log.debug("Falha ao persistir estatísticas", exc_info=True)
 
     def _chat_state(self) -> str:
         if not self.chat:
@@ -165,6 +184,8 @@ class Miner(threading.Thread):
 
     def step(self) -> None:
         now = self.now()
+        if now - self._last_persisted >= STATS_PERSIST_INTERVAL:
+            self._flush_stats()
         if self.client is None:
             if self.auth_failed:
                 return
@@ -349,6 +370,24 @@ class Miner(threading.Thread):
             return False
         flt = (self.config.settings.get("title_filter") or "").strip().casefold()
         return not flt or flt in title
+
+    def _channel_reason(self, c: str) -> str:
+        """Por que o canal não está elegível agora ('' = elegível)."""
+        info = self.channels.get(c, {})
+        if c in self.skipped:
+            return "Pulado temporariamente"
+        if not info.get("live"):
+            return "Offline"
+        game = (info.get("game") or "").strip()
+        if game.casefold() != "tibia":
+            return f"Categoria: {game or '—'} (esperado Tibia)"
+        title = (info.get("title") or "").casefold()
+        if REQUIRED_TITLE not in title:
+            return f"Título sem “{REQUIRED_TITLE.strip()}”"
+        flt = (self.config.settings.get("title_filter") or "").strip()
+        if flt and flt.casefold() not in title:
+            return f"Título sem “{flt}”"
+        return ""
 
     def _idle_text(self, order: list[str]) -> None:
         if not order:

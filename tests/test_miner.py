@@ -312,3 +312,62 @@ def test_legacy_drop_settings_and_hashes_are_removed():
 def test_extract_token_from_browser_url():
     token = "a" * 30
     assert tw.extract_token(f"https://www.twitch.tv/#access_token={token}&scope=") == token
+
+
+def test_channel_reason_explains_ineligibility():
+    m, clock, h, cfg = make(["a", "b", "c"])
+    run_for(m, clock, 5)
+    channels = m.snapshot()["channels"]
+    assert channels["a"]["reason"] == "Offline"              # a está offline no FakeClient
+    assert channels["b"]["reason"] == ""                      # b elegível (Tibia + !rubinot)
+    h["c"].games["b"] = "Just Chatting"
+    m.poke()
+    run_for(m, clock, 2)
+    assert "Just Chatting" in m._channel_reason("b")
+    h["c"].games["b"] = "Tibia"
+    h["c"].titles["b"] = "live sem a tag"
+    m.poke()
+    run_for(m, clock, 2)
+    assert "!rubinot" in m._channel_reason("b")
+    cfg.update_settings(title_filter="raro")
+    h["c"].titles["b"] = "live !rubinot"
+    m.poke()
+    run_for(m, clock, 2)
+    assert "raro" in m._channel_reason("b")
+    m.skipped["b"] = clock.t + 600
+    assert m._channel_reason("b") == "Pulado temporariamente"
+
+
+def test_stats_persist_across_sessions():
+    m, clock, h, cfg = make(["b"])
+    run_for(m, clock, 70)  # cruza a janela de 60s do step()
+    assert m.snapshot()["persisted_sec"] > 0
+    assert cfg.stats["42"]["total_sec"] == m.persisted_watched
+    first_total = m.persisted_watched
+    assert first_total > 0
+    m.stop()  # flush final consolida o pendente sem duplicar
+    assert cfg.stats["42"]["total_sec"] >= first_total
+    assert m.persisted_watched == cfg.stats["42"]["total_sec"]
+    persisted_after_stop = cfg.stats["42"]["total_sec"]
+    # nova sessão (mesmo config, como num restart real) carrega o acumulado
+    m2 = minermod.Miner(cfg, "42", threading.Event(),
+                        client_factory=lambda *a: FakeClient(*a), clock=Clock())
+    assert m2.persisted_watched == persisted_after_stop
+    assert m2.snapshot()["persisted_sec"] == persisted_after_stop
+    _ = (clock, h)
+
+
+def test_config_stats_roundtrip():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "c.json")
+        cfg = cfgmod.Config(path)
+        assert cfg.stats == {}
+        cfg.set_account_stats("42", 1234)
+        assert cfg.stats["42"]["total_sec"] == 1234
+        assert cfg.stats["42"]["updated_at"] > 0
+        cfg.set_account_stats("42", 2000)
+        assert cfg.stats["42"]["total_sec"] == 2000
+        cfg.set_account_stats("", 50)  # sem user_id: ignora
+        assert "" not in cfg.stats
+        reloaded = cfgmod.Config(path)
+        assert reloaded.stats["42"]["total_sec"] == 2000

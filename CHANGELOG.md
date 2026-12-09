@@ -7,6 +7,25 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.5.0] - 2026-12-09
+
+### Adicionado
+- Estatísticas persistidas por conta: o tempo assistido (e a estimativa de
+  Live Coins) é gravado em `config.json` a cada 60s e no encerramento,
+  somando o histórico de sessões anteriores em vez de zerar ao abrir.
+- Motivo de inelegibilidade por canal: a página Canais e o Painel mostram
+  por que um canal ao vivo está sendo ignorado (categoria diferente de
+  Tibia, título sem `!rubinot` ou sem o filtro) em vez de apenas
+  “nenhum canal elegível”.
+- Banner de erro persistente no topo da tela quando a atualização visual
+  falha, com botão “Ver log”; ponto vermelho na navegação Log indica
+  mensagens novas enquanto outra página está aberta.
+
+### Alterado
+- Cadência de atualização da interface: barra lateral a cada 1s, página
+  visível a cada 5s e pausa quase total com a janela recolhida na bandeja
+  (menos CPU em uso prolongado).
+
 ## [1.4.0] - 2026-12-09
 
 ### Adicionado

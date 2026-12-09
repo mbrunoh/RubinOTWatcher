@@ -150,6 +150,19 @@ class MainWindow:
         self.content.grid(row=0, column=1, sticky="nsew")
         self.content.grid_rowconfigure(0, weight=1)
         self.content.grid_columnconfigure(0, weight=1)
+        self._refresh_tick = 0
+        self._error_banner = ctk.CTkFrame(self.content, fg_color=RED, corner_radius=0, height=36)
+        self._error_lbl = ctk.CTkLabel(self._error_banner, text="", font=F(12, True),
+                                       text_color="white", anchor="w")
+        self._error_lbl.pack(side="left", fill="x", expand=True, padx=(14, 6), pady=6)
+        ctk.CTkButton(self._error_banner, text="Ver log", width=80, height=26,
+                      fg_color="transparent", hover_color=CARD3, text_color="white",
+                      font=F(12, True), command=lambda: self.select("log")).pack(
+            side="right", padx=(0, 10), pady=5)
+        self._error_banner.grid(row=0, column=0, sticky="ew")
+        self.content.grid_rowconfigure(0, minsize=0)
+        self.content.grid_rowconfigure(1, weight=1)
+        self._banner_shown = False
 
         self.pages: dict[str, ctk.CTkFrame] = {}
         self._build_painel()
@@ -165,6 +178,7 @@ class MainWindow:
         self._update_win = None
         self._update_manifest = None
         self._update_cancel = None
+        self._error_banner.grid_remove()
         if start_hidden:
             self.root.withdraw()
         self.root.after(300, self._poll_commands)
@@ -278,6 +292,10 @@ class MainWindow:
                               font=F(13, True), command=lambda k=key: self.select(k))
             b.grid(row=0, column=1, sticky="we")
             self.nav_btns[key] = (b, bar)
+            if key == "log":
+                self._log_nav_dot = ctk.CTkLabel(row, text="●", font=F(10, True), text_color=RED)
+                self._log_nav_dot.grid(row=0, column=2, padx=(4, 6))
+                self._log_nav_dot.grid_remove()
 
         # status global + pausar
         box = ctk.CTkFrame(sb, fg_color=CARD, corner_radius=14, border_width=1, border_color=BORDER)
@@ -305,6 +323,8 @@ class MainWindow:
     def select(self, key: str):
         if key == self.current_page:
             return
+        if key == "log" and hasattr(self, "_log_nav_dot"):
+            self._log_nav_dot.grid_remove()
         self.current_page = key
         for k, (b, bar) in self.nav_btns.items():
             on = k == key
@@ -315,7 +335,7 @@ class MainWindow:
 
     def _page(self, key: str, scroll: bool = True) -> ctk.CTkFrame:
         outer = ctk.CTkFrame(self.content, fg_color=BG, corner_radius=0)
-        outer.grid(row=0, column=0, sticky="nsew")
+        outer.grid(row=1, column=0, sticky="nsew")
         self.pages[key] = outer
         if scroll:
             inner = ctk.CTkScrollableFrame(outer, fg_color=BG, corner_radius=0,
@@ -455,15 +475,34 @@ class MainWindow:
             extra = f"  +{len(watching) - 1} conta(s)" if len(watching) > 1 else ""
             setw(sub, text=short(info.get("game") or "", 26) + extra)
         else:
+            ineligible = [s for s in snaps if s["channels"]
+                          and s["channels"].get(next(iter(s["channels"])), {})]
+            reasons = []
+            for s in snaps:
+                for _ch, _info in (s["channels"] or {}).items():
+                    r = (_info or {}).get("reason") or ""
+                    if r and r not in reasons:
+                        reasons.append(r)
+            live_blocked = [r for r in reasons if r != "Offline"]
+            if self.app.paused.is_set():
+                empty_msg = "pausado"
+            elif live_blocked:
+                empty_msg = (live_blocked[0] if len(live_blocked) == 1
+                             else f"{len(live_blocked)} canais ao vivo inelegíveis — veja Canais")
+            elif reasons:
+                info0 = next(iter(snaps[0]["channels"].values()), {}) if snaps and snaps[0]["channels"] else {}
+                empty_msg = (info0.get("reason") or "nenhum canal elegível")
+            else:
+                empty_msg = "nenhum canal elegível"
             setw(v, text="—")
-            setw(sub, text="pausado" if self.app.paused.is_set() else "nenhum canal elegível")
-        total = sum(s["total_sec"] for s in snaps)
+            setw(sub, text=empty_msg)
+        total = sum(s.get("persisted_sec", 0) + s["total_sec"] for s in snaps)
         v, sub = self.stats["time"]
         setw(v, text=fmt_dur(total) if snaps else "—")
-        setw(sub, text="desde que o app abriu")
+        setw(sub, text="total acumulado (todas as sessões)")
         v, sub = self.stats["coins"]
-        setw(v, text=f"{sum((s['total_sec'] // 300) * 10 for s in snaps):,}".replace(",", "."))
-        setw(sub, text="10 a cada 5 min")
+        setw(v, text=f"{sum(((s.get('persisted_sec', 0) + s['total_sec']) // 300) * 10 for s in snaps):,}".replace(",", "."))
+        setw(sub, text="estimativa: 10 a cada 5 min assistidos")
         for s in snaps:
             w = self._acc_card(s["user_id"], s["login"])
             state = s["state"]
@@ -519,7 +558,7 @@ class MainWindow:
     # ================================================================== canais
     def _build_canais(self):
         outer = ctk.CTkFrame(self.content, fg_color=BG, corner_radius=0)
-        outer.grid(row=0, column=0, sticky="nsew")
+        outer.grid(row=1, column=0, sticky="nsew")
         self.pages["canais"] = outer
         p = ctk.CTkFrame(outer, fg_color=BG)
         p.pack(fill="both", expand=True, padx=28, pady=(24, 20))
@@ -710,12 +749,10 @@ class MainWindow:
             elif info.get("live"):
                 title = info.get("title") or ""
                 game = (info.get("game") or "").strip()
-                if game.casefold() != "tibia":
-                    dot, sub = AMBER, f"ao vivo em {game or 'categoria desconhecida'}, não em Tibia (ignorado)"
-                elif REQUIRED_TITLE not in title.casefold():
-                    dot, sub = AMBER, f"ao vivo, mas sem {REQUIRED_TITLE} no título (ignorado)"
-                elif flt and flt.casefold() != REQUIRED_TITLE and flt.casefold() not in title.casefold():
-                    dot, sub = AMBER, f"ao vivo, mas sem \"{flt}\" no título (ignorado)"
+                reason = info.get("reason") or ""
+                if reason:
+                    base = reason[0].lower() + reason[1:] if len(reason) > 1 else reason.lower()
+                    dot, sub = AMBER, f"ao vivo — {base} (ignorado)"
                 else:
                     dot = GREEN
                     sub = "  ·  ".join(x for x in (info.get("game"), short(title, 55)) if x)
@@ -1160,7 +1197,7 @@ class MainWindow:
     # ================================================================== log
     def _build_log(self):
         outer = ctk.CTkFrame(self.content, fg_color=BG, corner_radius=0)
-        outer.grid(row=0, column=0, sticky="nsew")
+        outer.grid(row=1, column=0, sticky="nsew")
         self.pages["log"] = outer
         p = ctk.CTkFrame(outer, fg_color=BG)
         p.pack(fill="both", expand=True, padx=28, pady=(24, 20))
@@ -1191,6 +1228,8 @@ class MainWindow:
                 break
         if not lines:
             return
+        if self.current_page != "log" and hasattr(self, "_log_nav_dot"):
+            self._log_nav_dot.grid()
         box = self.log_box
         box.configure(state="normal")
         for line in lines:
@@ -1243,21 +1282,40 @@ class MainWindow:
         else:
             setw(self.pause_btn, text="❚❚  Pausar", fg_color=CARD3, hover_color=BORDER)
 
+    def _show_error_banner(self, exc: Exception):
+        self._error_lbl.configure(text=f"Algo deu errado ao atualizar a tela: {exc}")
+        if not getattr(self, "_banner_shown", False):
+            self._error_banner.grid()
+            self._banner_shown = True
+
+    def _hide_error_banner(self):
+        if getattr(self, "_banner_shown", False):
+            self._error_banner.grid_remove()
+            self._banner_shown = False
+
     def refresh(self, once: bool = False):
+        self._refresh_tick += 1
+        visible = self.root.state() != "withdrawn"
         try:
             snaps = self.app.snapshots()
-            if self.root.state() != "withdrawn":
+            if visible:
                 self._refresh_sidebar(snaps)
-                page = self.current_page
-                if page == "painel":
-                    self._refresh_painel(snaps)
-                elif page == "canais":
-                    self._refresh_canais(snaps)
-                elif page == "contas":
-                    self._refresh_contas(snaps)
+                if once or self._refresh_tick % 5 == 0:
+                    page = self.current_page
+                    if page == "painel":
+                        self._refresh_painel(snaps)
+                    elif page == "canais":
+                        self._refresh_canais(snaps)
+                    elif page == "contas":
+                        self._refresh_contas(snaps)
+            self._hide_error_banner()
             if not once:
                 self.app.update_tray(snaps)
-        except Exception:
+        except Exception as exc:
             log.debug("refresh", exc_info=True)
+            try:
+                self._show_error_banner(exc)
+            except Exception:
+                pass
         if not once:
-            self.root.after(1000, self.refresh)
+            self.root.after(1000 if visible else 15000, self.refresh)
