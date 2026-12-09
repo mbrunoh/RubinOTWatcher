@@ -151,6 +151,11 @@ class MainWindow:
         self.content.grid_rowconfigure(0, weight=1)
         self.content.grid_columnconfigure(0, weight=1)
         self._refresh_tick = 0
+        # O banner vive na linha 0, mas a linha não pode reter altura quando
+        # ele está recolhido: minsize=0 sozinho não vence o height=36 pedido
+        # no momento do grid() inicial (Tk mantém o tamanho requisitado e
+        # sobra uma faixa vazia de 36px no topo — o "quadrado" vazio).
+        # Por isso o banner só é griddado quando aparece (ver _show_error_banner).
         self._error_banner = ctk.CTkFrame(self.content, fg_color=RED, corner_radius=0, height=36)
         self._error_lbl = ctk.CTkLabel(self._error_banner, text="", font=F(12, True),
                                        text_color="white", anchor="w")
@@ -159,7 +164,6 @@ class MainWindow:
                       fg_color="transparent", hover_color=CARD3, text_color="white",
                       font=F(12, True), command=lambda: self.select("log")).pack(
             side="right", padx=(0, 10), pady=5)
-        self._error_banner.grid(row=0, column=0, sticky="ew")
         self.content.grid_rowconfigure(0, minsize=0)
         self.content.grid_rowconfigure(1, weight=1)
         self._banner_shown = False
@@ -245,6 +249,8 @@ class MainWindow:
                 self.toast(text, {"red": RED, "muted": MUTED}.get(color, GREEN))
             elif cmd == "update_available":
                 self._on_update_available(arg)
+            elif cmd == "update_check_done":
+                self._on_update_check_done(*arg)
             elif cmd == "update_progress":
                 self._on_update_progress(*arg)
             elif cmd == "update_download_done":
@@ -911,6 +917,39 @@ class MainWindow:
         if self._update_visible():
             self.toast(f"Nova versão v{manifest.version} disponível — clique em Atualizar na barra lateral")
 
+    def _manual_update_check(self):
+        btn = getattr(self, "_check_btn", None)
+        if btn is not None:
+            try:
+                if str(btn.cget("state")) == "disabled":
+                    return
+                btn.configure(state="disabled", text="Procurando…")
+            except Exception:
+                pass
+        lbl = getattr(self, "_check_status", None)
+        if lbl is not None:
+            lbl.configure(text="Procurando nova versão no GitHub…", text_color=MUTED)
+        self.app.check_updates_now()
+
+    def _on_update_check_done(self, ok, info):
+        btn = getattr(self, "_check_btn", None)
+        if btn is not None:
+            try:
+                btn.configure(state="normal", text="Verificar atualizações")
+            except Exception:
+                pass
+        lbl = getattr(self, "_check_status", None)
+        if ok:
+            if lbl is not None:
+                lbl.configure(text=f"Nova versão v{info} disponível!", text_color=GREEN)
+            self._open_update()
+        else:
+            msg = str(info)
+            if lbl is not None:
+                lbl.configure(text=msg, text_color=MUTED if "versão mais recente" in msg or "mais recente" in msg else RED)
+            if "versão mais recente" in msg:
+                self.toast(msg)
+
     def _open_update_from_badge(self):
         self.show(None)
         self._open_update()
@@ -1176,6 +1215,21 @@ class MainWindow:
         row(channels, "Tempo que o canal fica pulado", "Duração ao usar \"Pular canal\" no painel.",
             num("skip_hours", 1, 72, "h"))
 
+        upd = section("Versão", f"Versão instalada: v{APP_VERSION}")
+
+        def upd_btn(parent):
+            fr = ctk.CTkFrame(parent, fg_color="transparent")
+            self._check_btn = ctk.CTkButton(
+                fr, text="Verificar atualizações", width=200, height=36, corner_radius=9,
+                fg_color=ACCENT, hover_color=ACCENT_H, font=F(12, True),
+                command=self._manual_update_check)
+            self._check_btn.pack(anchor="e")
+            self._check_status = ctk.CTkLabel(fr, text="", font=F(12), text_color=MUTED, anchor="e")
+            self._check_status.pack(anchor="e", pady=(6, 0))
+            return fr
+        row(upd, "Buscar nova versão", "Consulta o GitHub agora (sem esperar a checagem diária) "
+            "e abre o fluxo de atualização se houver uma nova versão.", upd_btn)
+
         foot = ctk.CTkFrame(p, fg_color="transparent")
         foot.grid(row=self._row_i, column=0, sticky="w", pady=(20, 10))
         ghost_button(foot, "Abrir pasta de dados", self._open_data_dir, width=180).pack(side="left")
@@ -1285,7 +1339,8 @@ class MainWindow:
     def _show_error_banner(self, exc: Exception):
         self._error_lbl.configure(text=f"Algo deu errado ao atualizar a tela: {exc}")
         if not getattr(self, "_banner_shown", False):
-            self._error_banner.grid()
+            # grid explícito (o banner não é mais griddado no __init__)
+            self._error_banner.grid(row=0, column=0, sticky="ew")
             self._banner_shown = True
 
     def _hide_error_banner(self):

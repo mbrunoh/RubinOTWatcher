@@ -7,6 +7,18 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.6.0] - 2026-12-09
+
+### Adicionado
+- Configurações → Versão: botão **Verificar atualizações** que consulta o
+  GitHub na hora (sem esperar a checagem diária automática), mostra o
+  resultado na própria tela e abre o fluxo de atualização quando há uma
+  nova versão. Depende do estado atual (mais recente / ignorada /
+  pré-release / falha de conexão).
+- Correção visual: removida a faixa vazia de ~36px no topo do conteúdo
+  (resíduo da altura do banner de erro recolhido), que aparecia como um
+  quadrado vazio acima do título da página.
+
 ## [1.5.2] - 2026-12-09
 
 ### Corrigido

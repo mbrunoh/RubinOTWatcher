@@ -16,7 +16,7 @@ import threading
 APP_NAME = "RubinOTWatcher"
 APP_TITLE = "RubinOTWatcher"
 LEGACY_APP_NAME = "TwitchDropsLite"  # nome antigo; pasta e autostart são migrados na abertura
-APP_VERSION = "1.5.2"
+APP_VERSION = "1.6.0"
 REQUIRED_TITLE = "!rubinot"
 
 DEFAULT_SETTINGS = {

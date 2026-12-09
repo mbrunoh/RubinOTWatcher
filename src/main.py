@@ -155,10 +155,15 @@ class App:
         """Checa por nova versão em background (máx. 1×/dia; falha = silêncio)."""
         threading.Thread(target=self._update_check_thread, daemon=True).start()
 
-    def _update_check_thread(self) -> None:
+    def check_updates_now(self) -> None:
+        """Checagem manual (botão em Configurações): ignora o limite diário."""
+        threading.Thread(target=self._update_check_thread,
+                           kwargs={"manual": True}, daemon=True).start()
+
+    def _update_check_thread(self, manual: bool = False) -> None:
         import time as _t
         settings = self.config.settings
-        if not updater.is_check_due(settings):
+        if not manual and not updater.is_check_due(settings):
             return
         # marca a tentativa mesmo se falhar, para não martelar o GitHub offline
         try:
@@ -168,17 +173,32 @@ class App:
         try:
             manifest = updater.fetch_latest_manifest()
         except Exception as exc:
-            self.log.info("Checagem de atualização falhou (ignorado): %s", exc)
+            self.log.info("Checagem de atualização falhou: %s", exc)
+            if manual:
+                self.cmd.put(("update_check_done", (False, str(exc))))
             return
         decision = updater.decide(manifest, APP_VERSION, settings)
         if decision == "update":
             self.log.info("Nova versão disponível: v%s (atual v%s).", manifest.version, APP_VERSION)
             self.cmd.put(("update_available", manifest))
+            if manual:
+                self.cmd.put(("update_check_done", (True, manifest.version)))
         elif decision == "older":
             self.log.info("Versão remota v%s é menor que a instalada v%s; ignorado.",
                           manifest.version, APP_VERSION)
+            if manual:
+                self.cmd.put(("update_check_done", (False,
+                    f"A versão publicada (v{manifest.version}) é menor que a instalada.")))
         else:
             self.log.info("Sem atualização a oferecer (%s, remota v%s).", decision, manifest.version)
+            if manual:
+                msgs = {
+                    "up_to_date": f"Você já está na versão mais recente (v{APP_VERSION}).",
+                    "skipped": f"A v{manifest.version} foi ignorada anteriormente (\"Não avisar\").",
+                    "prerelease": f"A versão mais recente (v{manifest.version}) é pré-release.",
+                }
+                self.cmd.put(("update_check_done",
+                              (False, msgs.get(decision, "Nenhuma atualização disponível."))))
 
     def skip_update_version(self, version: str) -> None:
         self.config.update_settings(skipped_version=updater.normalize_version(version))
