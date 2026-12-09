@@ -345,8 +345,13 @@ def test_stats_persist_across_sessions():
     assert cfg.stats["42"]["total_sec"] == m.persisted_watched
     first_total = m.persisted_watched
     assert first_total > 0
+    run_for(m, clock, 70)  # segundo intervalo: só o tempo novo pode somar
+    second_growth = m.persisted_watched - first_total
+    assert 0 < second_growth <= 90  # ~70s decorridos + pendente; o bug somaria o cumulativo de novo
+    assert cfg.stats["42"]["total_sec"] == m.persisted_watched
     m.stop()  # flush final consolida o pendente sem duplicar
-    assert cfg.stats["42"]["total_sec"] >= first_total
+    assert m.total_watched == 0  # acumulador zerado após gravar (sem dupla contagem)
+    assert cfg.stats["42"]["total_sec"] >= first_total + second_growth
     assert m.persisted_watched == cfg.stats["42"]["total_sec"]
     persisted_after_stop = cfg.stats["42"]["total_sec"]
     # nova sessão (mesmo config, como num restart real) carrega o acumulado

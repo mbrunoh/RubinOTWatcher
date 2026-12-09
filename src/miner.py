@@ -99,13 +99,18 @@ class Miner(threading.Thread):
         self._flush_stats()
 
     def _flush_stats(self) -> None:
-        """Grava o total acumulado (sessão + já persistido) no config.json."""
+        """Grava o total acumulado (sessão + já persistido) no config.json.
+
+        Após gravar, zera o acumulador da sessão: na próxima gravação só os
+        segundos novos entram no total persistido (sem somar duas vezes).
+        """
         try:
             self.commit_watch_time()
             total = int(self.persisted_watched + self.total_watched)
             if total != self.persisted_watched:
                 self.config.set_account_stats(self.user_id, total)
                 self.persisted_watched = total
+                self.total_watched = 0
             self._last_persisted = self.now()
         except Exception:
             self.log.debug("Falha ao persistir estatísticas", exc_info=True)

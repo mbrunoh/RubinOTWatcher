@@ -7,6 +7,14 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.5.1] - 2026-12-09
+
+### Corrigido
+- Estatísticas persistidas: corrigida dupla contagem no flush a cada 60s
+  (o acumulador da sessão não era zerado após gravar, inflando o total
+  acumulado e a estimativa de Live Coins). Release v1.5.0 é substituída
+  por esta correção.
+
 ## [1.5.0] - 2026-12-09
 
 ### Adicionado
