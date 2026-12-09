@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+build/
+dist/
+*.spec
+config.json
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.openclaude/
+assets/
+!assets/.gitkeep
