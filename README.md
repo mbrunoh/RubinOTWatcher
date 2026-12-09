@@ -72,7 +72,7 @@ O botão *Pular canal* pula a live atual; *Limpar pulos* (aba Canais) desfaz.
 
 ## 4. Onde ficam os dados
 
-`%APPDATA%\TwitchDropsLite\`
+`%APPDATA%\RubinOTWatcher\`
 - `config.json`: canais, configurações e contas. Os tokens ficam criptografados com
   o DPAPI do Windows, ou seja, só o seu usuário do Windows consegue ler.
 - `app.log`: histórico (também visível na aba **Log**).
