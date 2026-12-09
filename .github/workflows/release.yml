@@ -1,0 +1,101 @@
+name: Release
+
+# Publica uma GitHub Release a cada tag v* (ex.: v1.4.0).
+# Especificação completa: docs/ATUALIZACOES.md (§5).
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build e publicar release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout da tag
+        uses: actions/checkout@v4
+
+      - name: Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "pyinstaller>=6.0" pytest
+
+      - name: Rodar testes
+        shell: pwsh
+        run: python -m pytest tests/ -q
+
+      - name: Gerar ícone
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force assets | Out-Null
+          python src/icon.py assets/icon.ico
+
+      # Mesmos flags do build.bat — nunca duplicar argumentos à mão (§5.2.4).
+      - name: Buildar o executável
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed `
+            --name RubinOTWatcher `
+            --icon assets/icon.ico `
+            --paths src `
+            --hidden-import pystray._win32 `
+            --collect-data customtkinter `
+            --collect-all webview `
+            src/main.py
+
+      - name: Gerar latest.json e notas da release
+        id: manifest
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $notes = ""
+          $lines = Get-Content CHANGELOG.md
+          $capture = $false
+          foreach ($line in $lines) {
+            if ($line -match "^## \[$([regex]::Escape($version))\]") { $capture = $true; continue }
+            if ($capture -and $line -match "^## \[") { break }
+            if ($capture) { $notes += "$line`n" }
+          }
+          $notes = $notes.Trim()
+          if (-not $notes) { $notes = "Release v$version do RubinOTWatcher." }
+          $notes | Out-File -Encoding utf8 release-notes.md
+          $sha = (Get-FileHash dist/RubinOTWatcher.exe -Algorithm SHA256).Hash.ToLower()
+          $tag = "${{ github.ref_name }}"
+          $manifest = [ordered]@{
+            version       = $version
+            url           = "https://github.com/${{ github.repository }}/releases/download/$tag/RubinOTWatcher.exe"
+            sha256        = $sha
+            notes         = $notes
+            published_at  = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          }
+          $manifest | ConvertTo-Json | Out-File -Encoding utf8 latest.json
+          $isPre = $tag -match "-(beta|rc|alpha)"
+          "is_prerelease=$isPre" | Out-File -Append $env:GITHUB_OUTPUT
+          "version=$version" | Out-File -Append $env:GITHUB_OUTPUT
+
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: RubinOTWatcher v${{ steps.manifest.outputs.version }}
+          body_path: release-notes.md
+          prerelease: ${{ steps.manifest.outputs.is_prerelease }}
+          files: |
+            dist/RubinOTWatcher.exe
+            latest.json
