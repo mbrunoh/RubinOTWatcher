@@ -1,6 +1,6 @@
 # Documento de Versionamento e Atualizações — RubinOTWatcher
 
-> **Status:** projeto (design aprovado, ainda não implementado)  
+> **Status:** implementado na v1.4.0 (cliente + pipeline de release; assinatura Authenticode segue como evolução futura, §8.2)  
 > **Objetivo:** permitir que novas versões publiquem no GitHub e que o aplicativo instalado detecte, avise e atualize — sem baixar código-fonte nem compilar nada na máquina do usuário.  
 > **Decisão-chave:** o usuário **sempre pode continuar na versão atual**. Atualizar exige confirmação explícita em um botão. Nada é baixado ou instalado automaticamente sem clique.
 

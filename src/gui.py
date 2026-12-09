@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import threading
 import time
 import webbrowser
 from tkinter import messagebox
@@ -161,6 +162,9 @@ class MainWindow:
 
         self._toast_lbl = None
         self._login_win = None
+        self._update_win = None
+        self._update_manifest = None
+        self._update_cancel = None
         if start_hidden:
             self.root.withdraw()
         self.root.after(300, self._poll_commands)
@@ -225,6 +229,12 @@ class MainWindow:
             elif cmd == "toast":
                 text, color = arg
                 self.toast(text, {"red": RED, "muted": MUTED}.get(color, GREEN))
+            elif cmd == "update_available":
+                self._on_update_available(arg)
+            elif cmd == "update_progress":
+                self._on_update_progress(*arg)
+            elif cmd == "update_download_done":
+                self._on_update_download_done(*arg)
         self._drain_log()
         self.root.after(250, self._poll_commands)
 
@@ -286,6 +296,11 @@ class MainWindow:
                                        command=self.app.toggle_pause)
         self.pause_btn.pack(fill="x", padx=14, pady=(0, 14))
         ctk.CTkLabel(sb, text=f"v{APP_VERSION}", font=F(10), text_color=FAINT).grid(row=4, column=0, pady=(0, 12))
+        self._update_badge = ctk.CTkButton(sb, text="● Atualizar disponível", height=30, corner_radius=8,
+                                           font=F(11, True), fg_color="transparent", hover_color=CARD3,
+                                           text_color=GREEN, command=self._open_update_from_badge)
+        self._update_badge.grid(row=5, column=0, padx=16, pady=(0, 12), sticky="we")
+        self._update_badge.grid_remove()
 
     def select(self, key: str):
         if key == self.current_page:
@@ -849,6 +864,153 @@ class MainWindow:
     def _login_embedded(self):
         self._set_login_busy("Aguardando autorização na janela da Twitch…")
         self.app.login_embedded()
+
+    # ================================================================== atualizações
+    def _on_update_available(self, manifest):
+        self._update_manifest = manifest
+        if hasattr(self, "_update_badge"):
+            self._update_badge.configure(text=f"Atualizar para v{manifest.version}")
+            self._update_badge.grid()
+        if self._update_visible():
+            self.toast(f"Nova versão v{manifest.version} disponível — clique em Atualizar na barra lateral")
+
+    def _open_update_from_badge(self):
+        self.show(None)
+        self._open_update()
+
+    def _update_visible(self) -> bool:
+        try:
+            return bool(self.root.winfo_viewable())
+        except Exception:
+            return False
+
+    def _open_update(self):
+        manifest = getattr(self, "_update_manifest", None)
+        if manifest is None:
+            self.toast("Você já está na versão mais recente.", MUTED)
+            return
+        if self._update_win is not None and self._update_win.winfo_exists():
+            self._update_win.lift()
+            self._update_win.focus_force()
+            return
+        frozen = bool(getattr(sys, "frozen", False))
+        w = ctk.CTkToplevel(self.root, fg_color=BG)
+        self._update_win = w
+        w.title("Atualização disponível")
+        w.geometry("520x330")
+        w.resizable(False, False)
+        w.transient(self.root)
+        w.after(150, lambda: (w.lift(), w.focus_force()))
+        w.protocol("WM_DELETE_WINDOW", lambda: self._close_update())
+
+        ctk.CTkLabel(w, text="Atualização disponível", font=F(20, True), text_color=TEXT).pack(
+            anchor="w", padx=26, pady=(22, 2))
+        ctk.CTkLabel(w, text=f"v{APP_VERSION}  →  v{manifest.version}", font=F(13, True),
+                     text_color=GREEN).pack(anchor="w", padx=26, pady=(0, 8))
+        if manifest.notes:
+            ctk.CTkLabel(w, text=manifest.notes, font=F(12), text_color=MUTED,
+                         wraplength=468, justify="left").pack(anchor="w", padx=26, pady=(0, 10))
+        self._update_status = ctk.CTkLabel(
+            w, text=("" if frozen else "Modo desenvolvedor: a atualização é manual "
+                                      "(git pull + build.bat) e reinicie o app."),
+            font=F(12), text_color=MUTED, wraplength=468, justify="left")
+        self._update_status.pack(anchor="w", padx=26, pady=(0, 10))
+        self._update_progress = ctk.CTkProgressBar(w, width=468, progress_color=GREEN, height=12)
+        self._update_progress.set(0)
+        self._update_progress.pack(anchor="w", padx=26, pady=(0, 14))
+
+        row = ctk.CTkFrame(w, fg_color="transparent")
+        row.pack(anchor="w", padx=26, pady=(0, 18))
+        self._update_btn = accent_button(row, "Atualizar agora", self._start_update_download,
+                                         width=170)
+        self._update_btn.pack(side="left")
+        self._update_cancel_dl = ghost_button(row, "Cancelar download", self._cancel_update_download,
+                                              width=150, text_color=MUTED)
+        self._update_cancel_dl.pack(side="left", padx=(8, 0))
+        self._update_later_btn = ghost_button(row, "Agora não", self._close_update,
+                                              width=110, text_color=MUTED)
+        self._update_later_btn.pack(side="left", padx=(8, 0))
+        skip = ghost_button(row, "Não avisar sobre esta versão", self._skip_update_version,
+                            width=180, text_color=MUTED)
+        skip.pack(side="left", padx=(8, 0))
+        self._update_buttons = [self._update_btn, self._update_cancel_dl,
+                                self._update_later_btn, skip]
+        if not frozen:
+            self._update_btn.configure(state="disabled")
+        self._update_cancel_dl.pack_forget()
+
+    def _set_update_busy(self, busy: bool):
+        for b in getattr(self, "_update_buttons", []):
+            b.configure(state="disabled" if busy else "normal")
+
+    def _close_update(self):
+        w = self._update_win
+        cfg = getattr(self, "_update_cancel_dl", None)
+        if cfg is not None:
+            try:
+                cfg.pack_forget()
+            except Exception:
+                pass
+        if w is not None and w.winfo_exists():
+            w.destroy()
+        self._update_win = None
+
+    def _skip_update_version(self):
+        manifest = getattr(self, "_update_manifest", None)
+        if manifest is not None:
+            self.app.skip_update_version(manifest.version)
+            self._update_manifest = None
+            if hasattr(self, "_update_badge"):
+                self._update_badge.grid_remove()
+        self._close_update()
+        self.toast("Não avisaremos sobre esta versão.", MUTED)
+
+    def _start_update_download(self):
+        manifest = getattr(self, "_update_manifest", None)
+        if manifest is None:
+            return
+        self._update_cancel = threading.Event()
+        self._set_update_busy(True)
+        self._update_cancel_dl.pack(side="left", padx=(8, 0))
+        self._update_status.configure(text="Baixando a nova versão…", text_color=MUTED)
+        self._update_progress.set(0)
+        self.app.download_update(manifest, self._update_cancel, None)
+
+    def _cancel_update_download(self):
+        cancel = getattr(self, "_update_cancel", None)
+        if cancel is not None:
+            cancel.set()
+        self._update_status.configure(text="Cancelando…", text_color=MUTED)
+
+    def _on_update_progress(self, pct, done, total):
+        if getattr(self, "_update_win", None) is None or not self._update_win.winfo_exists():
+            return
+        if pct is not None and pct >= 0:
+            self._update_progress.set(pct / 100)
+            label = f"Baixando… {pct}%"
+        else:
+            label = f"Baixando… {done / 1_000_000:.1f} MB"
+        self._update_status.configure(text=label, text_color=MUTED)
+
+    def _on_update_download_done(self, ok: bool, result: str):
+        w = getattr(self, "_update_win", None)
+        alive = w is not None and w.winfo_exists()
+        if ok:
+            if alive:
+                self._update_progress.set(1)
+                self._update_status.configure(text="Verificado! Reiniciando para concluir…",
+                                              text_color=GREEN)
+                for b in self._update_buttons:
+                    b.configure(state="disabled")
+                self.root.after(400, lambda: self.app.apply_update(result))
+            return
+        if alive:
+            self._update_cancel_dl.pack_forget()
+            self._set_update_busy(False)
+            if result == "cancelled":
+                self._update_status.configure(text="Download cancelado.", text_color=MUTED)
+            else:
+                self._update_status.configure(text=result, text_color=RED)
 
     def _on_login_result(self, ok: bool, msg: str):
         w = self._login_win

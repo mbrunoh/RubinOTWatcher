@@ -7,6 +7,19 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.4.0] - 2026-12-09
+
+### Adicionado
+- Sistema de atualizações automáticas no cliente (`src/updater.py`):
+  checagem em background da última GitHub Release (máx. 1×/dia, silenciosa
+  offline), aviso por toast + selo "Atualizar disponível" na barra
+  lateral e diálogo de confirmação com progresso e cancelamento.
+- Troca segura do executável após confirmação: download para
+  `RubinOTWatcher.exe.new`, verificação de SHA-256 e helper destacado
+  que instala a nova versão, religa o app e restaura a anterior em caso
+  de falha. O usuário pode seguir usando a versão atual (“Agora não”)
+  ou ignorar uma versão específica.
+
 ## [1.3.0] - 2026-12-09
 
 ### Adicionado

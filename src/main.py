@@ -16,7 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import autostart  # noqa: E402
 import twitch_api as tw  # noqa: E402
-from config import APP_TITLE, LOG_PATH, Config  # noqa: E402
+import updater  # noqa: E402
+from config import APP_TITLE, APP_VERSION, LOG_PATH, Config  # noqa: E402
 from miner import Miner  # noqa: E402
 
 INSTANCE_PORT = 47823  # porta local (127.0.0.1) usada para garantir uma única instância
@@ -74,6 +75,8 @@ class App:
         if no_accounts:
             self.window.show("contas")
         self._start_tray()
+        self._clean_update_residues()
+        self.start_update_check()
         for acc in self.config.accounts:
             if acc.get("enabled", True):
                 self.start_miner(acc["user_id"])
@@ -129,6 +132,112 @@ class App:
             self.log.info("Pausado.")
         for m in self.miners.values():
             m.poke()
+
+    # ------------------------------------------------------------ atualizações
+    def _clean_update_residues(self) -> None:
+        exe = updater.current_exe_path()
+        if not exe:
+            return
+        _new, _old, flag = updater.update_paths(exe)
+        if os.path.exists(flag):
+            self.log.info("Atualização concluída na inicialização anterior; limpando resíduos.")
+        removed = updater.clean_update_residues(exe)
+        if removed:
+            self.log.info("Resíduos de atualização removidos: %s", ", ".join(removed))
+
+    def start_update_check(self) -> None:
+        """Checa por nova versão em background (máx. 1×/dia; falha = silêncio)."""
+        threading.Thread(target=self._update_check_thread, daemon=True).start()
+
+    def _update_check_thread(self) -> None:
+        import time as _t
+        settings = self.config.settings
+        if not updater.is_check_due(settings):
+            return
+        # marca a tentativa mesmo se falhar, para não martelar o GitHub offline
+        try:
+            self.config.update_settings(last_update_check=_t.time())
+        except Exception:
+            pass
+        try:
+            manifest = updater.fetch_latest_manifest()
+        except Exception as exc:
+            self.log.info("Checagem de atualização falhou (ignorado): %s", exc)
+            return
+        decision = updater.decide(manifest, APP_VERSION, settings)
+        if decision == "update":
+            self.log.info("Nova versão disponível: v%s (atual v%s).", manifest.version, APP_VERSION)
+            self.cmd.put(("update_available", manifest))
+        elif decision == "older":
+            self.log.info("Versão remota v%s é menor que a instalada v%s; ignorado.",
+                          manifest.version, APP_VERSION)
+        else:
+            self.log.info("Sem atualização a oferecer (%s, remota v%s).", decision, manifest.version)
+
+    def skip_update_version(self, version: str) -> None:
+        self.config.update_settings(skipped_version=updater.normalize_version(version))
+
+    def download_update(self, manifest: "updater.Manifest",
+                        cancel_event: threading.Event, progress) -> threading.Thread:
+        t = threading.Thread(target=self._download_update_thread,
+                             args=(manifest, cancel_event, progress), daemon=True)
+        t.start()
+        return t
+
+    def _download_update_thread(self, manifest, cancel_event, progress) -> None:
+        exe = updater.current_exe_path()
+        if exe is None:
+            self.cmd.put(("update_download_done",
+                          (False, "Em modo desenvolvedor a atualização é manual: "
+                                  "git pull + build.bat e reinicie o app.")))
+            return
+        new_path, _old, _flag = updater.update_paths(exe)
+
+        def report(done, total):
+            pct = (done * 100 // total) if total else -1
+            self.cmd.put(("update_progress", (pct, done, total)))
+
+        try:
+            updater.download_exe(manifest, new_path, cancel_event=cancel_event,
+                                 progress=report)
+        except updater.UpdateCancelled:
+            self.cmd.put(("update_download_done", (False, "cancelled")))
+            return
+        except updater.UpdateError as exc:
+            self.cmd.put(("update_download_done", (False, str(exc))))
+            return
+        except Exception as exc:
+            self.cmd.put(("update_download_done",
+                          (False, f"Não consegui baixar a atualização: {exc}")))
+            return
+        self.cmd.put(("update_download_done", (True, new_path)))
+
+    def apply_update(self, new_path: str) -> None:
+        """Lança o helper destacado e encerra este processo (padrão spec §8.3)."""
+        exe = updater.current_exe_path()
+        if exe is None:
+            self.cmd.put(("toast", ("Atualize pelo git pull + build.bat em modo desenvolvedor.", "muted")))
+            return
+        _new, _old, flag_path = updater.update_paths(exe)
+        try:
+            with open(flag_path, "w", encoding="utf-8") as fh:
+                fh.write(f"{APP_VERSION}->{new_path}\n")
+        except OSError as exc:
+            self.log.warning("Não consegui marcar a atualização pendente: %s", exc)
+        minimized = False
+        try:
+            minimized = (self.window.root.state() == "iconic"
+                         or not self.window.root.winfo_viewable())
+        except Exception:
+            pass
+        try:
+            updater.launch_update_helper(exe, new_path, os.getpid(), minimized)
+        except Exception as exc:
+            self.log.error("Não consegui iniciar o atualizador: %s", exc)
+            self.cmd.put(("toast", (f"Não consegui iniciar a atualização: {exc}", "red")))
+            return
+        self.log.info("Atualizador iniciado; encerrando para concluir a troca do executável.")
+        self.quit()
 
     def save_settings(self, **kw) -> None:
         self.config.update_settings(**kw)
@@ -297,12 +406,31 @@ def single_instance(app_cmd_queue_holder: dict) -> socket.socket | None:
     return srv
 
 
+def _run_update_helper(rest: list[str]) -> int:
+    """Processo-helper destacado da troca do executável (sem instância única)."""
+    setup_logging(queue.Queue())
+    helper_log = logging.getLogger("updater.helper")
+    try:
+        exe_path, new_path, pid, minimized = updater.parse_helper_args(rest)
+    except Exception as exc:
+        helper_log.error("Argumentos do helper inválidos: %s", exc)
+        return 2
+    helper_log.info("Helper de atualização iniciado (pid=%s, minimizado=%s).", pid, minimized)
+    code = updater.run_update_helper(
+        exe_path, new_path, pid, minimized,
+        log_fn=lambda msg: helper_log.info("[helper] %s", msg))
+    helper_log.info("Helper de atualização encerrado (código %s).", code)
+    return code
+
+
 def main() -> None:
     args = sys.argv[1:]
     if args[:1] == ["--login"] and len(args) >= 2:
         from login_window import run_login
         run_login(args[1])
         return
+    if args[:1] == ["--update-helper"] and len(args) >= 5:
+        sys.exit(_run_update_helper(args[1:5]))
 
     holder: dict = {}
     srv = single_instance(holder)

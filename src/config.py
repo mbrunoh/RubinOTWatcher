@@ -16,7 +16,7 @@ import threading
 APP_NAME = "RubinOTWatcher"
 APP_TITLE = "RubinOTWatcher"
 LEGACY_APP_NAME = "TwitchDropsLite"  # nome antigo; pasta e autostart são migrados na abertura
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 REQUIRED_TITLE = "!rubinot"
 
 DEFAULT_SETTINGS = {
@@ -31,6 +31,9 @@ DEFAULT_SETTINGS = {
     "title_boost": True,           # priorizar lives com 2x/3x no título
     "boost_keywords": "",          # palavras no título que priorizam o canal
     "boost_hours": 3,              # duração do boost marcado manualmente
+    "last_update_check": 0,        # timestamp da última checagem de atualização
+    "skipped_version": "",         # versão que o usuário pediu para não avisar de novo
+    "update_allow_prerelease": False,  # oferecer pré-releases (canal de teste)
 }
 
 
