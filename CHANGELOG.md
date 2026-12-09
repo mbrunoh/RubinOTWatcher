@@ -7,6 +7,17 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.5.2] - 2026-12-09
+
+### Corrigido
+- Estatísticas persistidas: o flush periódico agora credita o tempo
+  completo desde a última batida de visualização. Antes, reutilizava o
+  teto conservador de 20s usado na pausa/troca de canal e descartava os
+  minutos assistidos sempre que um ciclo ficava bloqueado em rede
+  (HEADs lentos/timeouts), fazendo o total acumulado crescer em saltos
+  irregulares e abaixo do tempo real. A v1.5.1 é substituída por esta
+  correção.
+
 ## [1.5.1] - 2026-12-09
 
 ### Corrigido

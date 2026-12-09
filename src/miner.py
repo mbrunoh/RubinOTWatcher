@@ -105,7 +105,7 @@ class Miner(threading.Thread):
         segundos novos entram no total persistido (sem somar duas vezes).
         """
         try:
-            self.commit_watch_time()
+            self.commit_watch_time(full_elapsed=True)
             total = int(self.persisted_watched + self.total_watched)
             if total != self.persisted_watched:
                 self.config.set_account_stats(self.user_id, total)
@@ -153,19 +153,28 @@ class Miner(threading.Thread):
         """Pede reavaliação imediata (ex.: ordem dos canais mudou)."""
         self._t["online"] = 0
 
-    def commit_watch_time(self) -> None:
-        """Fecha o intervalo visível antes de pausar ou retomar a contagem."""
-        pending = self._pending_watch_seconds(self.now())
+    def commit_watch_time(self, *, full_elapsed: bool = False) -> None:
+        """Fecha o intervalo visível antes de pausar ou retomar a contagem.
+
+        Por padrão o crédito é conservador (teto de WATCH_INTERVAL): pausa e
+        troca de canal só contam o que cabe numa batida. Com
+        ``full_elapsed=True`` (fluxo do flush periódico) credita o tempo
+        completo desde a última batida bem-sucedida — um step() bloqueado em
+        rede não pode apagar minutos assistidos, que era o que acontecia
+        quando o flush reutilizava o teto conservador.
+        """
+        pending = self._pending_watch_seconds(self.now(), full=full_elapsed)
         self.sess["watched"] = self.sess.get("watched", 0) + pending
         self.total_watched += pending
         if self.sess.get("watch_tick_at") is not None:
             self.sess["watch_tick_at"] = self.now()
 
-    def _pending_watch_seconds(self, now: float) -> int:
+    def _pending_watch_seconds(self, now: float, *, full: bool = False) -> int:
         tick_at = self.sess.get("watch_tick_at")
         if tick_at is None or self.paused.is_set():
             return 0
-        return min(WATCH_INTERVAL, max(0, int(now - tick_at)))
+        elapsed = max(0, int(now - tick_at))
+        return elapsed if full else min(WATCH_INTERVAL, elapsed)
 
     # ------------------------------------------------------------------ loop
     def _set_state(self, state: str, text: str) -> None:

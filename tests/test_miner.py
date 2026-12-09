@@ -362,6 +362,24 @@ def test_stats_persist_across_sessions():
     _ = (clock, h)
 
 
+def test_flush_credits_full_elapsed_after_blocked_step():
+    """Regressão v1.5.2: um step() bloqueado em rede (ex.: HEADs lentos) não
+    pode apagar o tempo assistido entre a última batida e o flush. O flush
+    credita o elapsed completo; o teto conservador de WATCH_INTERVAL vale
+    só para pausa/troca de canal."""
+    m, clock, h, cfg = make(["b"])
+    run_for(m, clock, 5)  # conecta e assiste; watch_tick_at ancora aqui
+    before = m.persisted_watched
+    clock.t += 200         # step bloqueado em rede por ~200s (sem batidas)
+    m.step()               # flush roda no início deste step
+    gained = m.persisted_watched - before
+    assert gained > 100    # sem o fix, o teto de 20s gravava só ~20s
+    assert cfg.stats["42"]["total_sec"] == m.persisted_watched
+    # e o flush seguinte não pode somar o mesmo intervalo de novo
+    run_for(m, clock, 70)
+    assert m.persisted_watched - (before + gained) <= 90
+
+
 def test_config_stats_roundtrip():
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "c.json")
