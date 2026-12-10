@@ -221,14 +221,23 @@ class MainWindow:
     def run(self):
         self.root.mainloop()
 
-    def toast(self, text: str, color: str = GREEN):
+    def toast(self, text: str, color: str = GREEN, *, center: bool = False):
         if self._toast_lbl is not None:
-            self._toast_lbl.destroy()
-        lbl = ctk.CTkLabel(self.root, text=text, font=F(12, True), text_color=BG, fg_color=color,
-                           corner_radius=10, height=34, padx=16)
-        lbl.place(relx=1.0, rely=1.0, x=-24, y=-24, anchor="se")
+            try:
+                self._toast_lbl.destroy()
+            except Exception:
+                pass
+            self._toast_lbl = None
+        lbl = ctk.CTkLabel(self.root, text=text, font=F(13, True) if center else F(12, True),
+                           text_color=BG, fg_color=color,
+                           corner_radius=12, height=40 if center else 34, padx=22 if center else 16)
+        if center:
+            lbl.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            lbl.place(relx=1.0, rely=1.0, x=-24, y=-24, anchor="se")
         self._toast_lbl = lbl
-        self.root.after(2200, lambda: lbl.destroy() if lbl.winfo_exists() else None)
+        self.root.after(3200 if center else 2200,
+                        lambda: (lbl.destroy() if lbl.winfo_exists() else None))
 
     def _poll_commands(self):
         while True:
@@ -944,9 +953,14 @@ class MainWindow:
                 btn.configure(state="disabled", text="Procurando…")
             except Exception:
                 pass
+        # Durante a busca, o rodapé limpa (sem texto permanente) — o botão
+        # já mostra 'Procurando…'. O resultado vem como toast central.
         lbl = getattr(self, "_check_status", None)
         if lbl is not None:
-            lbl.configure(text="Procurando nova versão no GitHub…", text_color=MUTED)
+            try:
+                lbl.configure(text="")
+            except Exception:
+                pass
         self.app.check_updates_now()
 
     def _on_update_check_done(self, ok, info):
@@ -956,17 +970,20 @@ class MainWindow:
                 btn.configure(state="normal", text="Verificar")
             except Exception:
                 pass
+        # Resultado SOMENTE como toast central temporário — nada fica
+        # escrito no rodapé ao lado do botão 'Verificar'.
         lbl = getattr(self, "_check_status", None)
+        if lbl is not None:
+            try:
+                lbl.configure(text="")
+            except Exception:
+                pass
         if ok:
-            if lbl is not None:
-                lbl.configure(text=f"Nova versão v{info} disponível!", text_color=GREEN)
             self._open_update()
         else:
             msg = str(info)
-            if lbl is not None:
-                lbl.configure(text=msg, text_color=MUTED if "versão mais recente" in msg or "mais recente" in msg else RED)
-            if "versão mais recente" in msg:
-                self.toast(msg)
+            color = MUTED if "versão mais recente" in msg or "mais recente" in msg else RED
+            self.toast(msg, color, center=True)
 
     def _open_update_from_badge(self):
         self.show(None)

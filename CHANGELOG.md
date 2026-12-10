@@ -7,6 +7,15 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.7.1] - 2026-12-09
+
+### Corrigido
+- Verificação manual de atualizações: o resultado ("Você já está na
+  versão mais recente" ou erro de rede) agora aparece apenas como
+  notificação central temporária que desaparece sozinha (~3s), sem
+  deixar texto permanente no rodapé da sidebar ao lado do botão
+  **Verificar**.
+
 ## [1.7.0] - 2026-12-09
 
 ### Adicionado
