@@ -7,6 +7,14 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.7.2] - 2026-12-09
+
+### Corrigido
+- Diálogo "Atualização disponível": a construção quebrava com
+  `TypeError` (argumento `text_color` duplicado nos botões secundários
+  via `ghost_button`), impedindo o fluxo de baixar/instalar a nova
+  versão. Corrigido passando a cor pelo parâmetro `color` do helper.
+
 ## [1.7.1] - 2026-12-09
 
 ### Corrigido

@@ -1036,13 +1036,13 @@ class MainWindow:
                                          width=170)
         self._update_btn.pack(side="left")
         self._update_cancel_dl = ghost_button(row, "Cancelar download", self._cancel_update_download,
-                                              width=150, text_color=MUTED)
+                                              width=150, color=MUTED)
         self._update_cancel_dl.pack(side="left", padx=(8, 0))
         self._update_later_btn = ghost_button(row, "Agora não", self._close_update,
-                                              width=110, text_color=MUTED)
+                                              width=110, color=MUTED)
         self._update_later_btn.pack(side="left", padx=(8, 0))
         skip = ghost_button(row, "Não avisar sobre esta versão", self._skip_update_version,
-                            width=180, text_color=MUTED)
+                            width=180, color=MUTED)
         skip.pack(side="left", padx=(8, 0))
         self._update_buttons = [self._update_btn, self._update_cancel_dl,
                                 self._update_later_btn, skip]
