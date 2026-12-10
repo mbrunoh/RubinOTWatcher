@@ -21,21 +21,21 @@ if TYPE_CHECKING:
 log = logging.getLogger("gui")
 
 # ----------------------------------------------------------------------------- paleta
-BG = "#0D0F13"
-SIDEBAR = "#111419"
-CARD = "#161A21"
-CARD2 = "#1C212A"
-CARD3 = "#232935"
-BORDER = "#242A35"
-TEXT = "#E8EBF1"
-MUTED = "#8C95A8"
-FAINT = "#5A6274"
+BG = "#0B0D10"
+SIDEBAR = "#0E1116"
+CARD = "#14181F"
+CARD2 = "#1A1F28"
+CARD3 = "#252C38"
+BORDER = "#232B37"
+TEXT = "#EDF0F6"
+MUTED = "#929DB0"
+FAINT = "#626C80"
 ACCENT = "#7C6CFF"
-ACCENT_H = "#6B5AF2"
+ACCENT_H = "#6957F5"
 SKY = "#38BDF8"
-GREEN = "#34D399"
-AMBER = "#FBBF24"
-RED = "#F87171"
+GREEN = "#3DD68C"
+AMBER = "#FFC531"
+RED = "#FF6B6B"
 
 FAMILY = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
 MONO = "Cascadia Mono" if sys.platform == "win32" else "DejaVu Sans Mono"
@@ -79,7 +79,7 @@ def short(text: str, n: int) -> str:
 
 # ----------------------------------------------------------------------------- componentes
 def card(parent, **kw) -> ctk.CTkFrame:
-    opts = dict(fg_color=CARD, corner_radius=14, border_width=1, border_color=BORDER)
+    opts = dict(fg_color=CARD, corner_radius=12, border_width=1, border_color=BORDER)
     opts.update(kw)
     return ctk.CTkFrame(parent, **opts)
 
@@ -118,8 +118,8 @@ def entry(parent, width=200, placeholder="") -> ctk.CTkEntry:
 
 def page_header(parent, title: str, subtitle: str) -> ctk.CTkFrame:
     h = ctk.CTkFrame(parent, fg_color="transparent")
-    ctk.CTkLabel(h, text=title, font=F(24, True), text_color=TEXT, anchor="w").pack(anchor="w")
-    ctk.CTkLabel(h, text=subtitle, font=F(13), text_color=MUTED, anchor="w").pack(anchor="w", pady=(0, 2))
+    ctk.CTkLabel(h, text=title, font=F(23, True), text_color=TEXT, anchor="w").pack(anchor="w")
+    ctk.CTkLabel(h, text=subtitle, font=F(12), text_color=FAINT, anchor="w").pack(anchor="w", pady=(2, 0))
     return h
 
 
@@ -305,27 +305,44 @@ class MainWindow:
                 self._log_nav_dot.grid_remove()
 
         # status global + pausar
-        box = ctk.CTkFrame(sb, fg_color=CARD, corner_radius=14, border_width=1, border_color=BORDER)
-        box.grid(row=3, column=0, sticky="we", padx=16, pady=(0, 10))
+        box = ctk.CTkFrame(sb, fg_color=CARD, corner_radius=12, border_width=1, border_color=BORDER)
+        box.grid(row=3, column=0, sticky="we", padx=16, pady=(0, 12))
         top = ctk.CTkFrame(box, fg_color="transparent")
-        top.pack(fill="x", padx=14, pady=(12, 0))
+        top.pack(fill="x", padx=14, pady=(13, 0))
         self.sb_dot = ctk.CTkLabel(top, text="●", font=F(14), text_color=FAINT, width=14)
         self.sb_dot.pack(side="left")
         self.sb_state = ctk.CTkLabel(top, text="Iniciando…", font=F(13, True), text_color=TEXT)
         self.sb_state.pack(side="left", padx=(6, 0))
         self.sb_sub = ctk.CTkLabel(box, text="", font=F(11), text_color=MUTED, anchor="w",
                                    justify="left", wraplength=180)
-        self.sb_sub.pack(fill="x", padx=14, pady=(2, 8))
+        self.sb_sub.pack(fill="x", padx=14, pady=(2, 10))
         self.pause_btn = ctk.CTkButton(box, text="Pausar", height=34, corner_radius=9, font=F(12, True),
-                                       fg_color=CARD3, hover_color=BORDER, text_color=TEXT,
+                                       fg_color=CARD2, hover_color=CARD3, text_color=TEXT,
+                                       border_width=1, border_color=BORDER,
                                        command=self.app.toggle_pause)
         self.pause_btn.pack(fill="x", padx=14, pady=(0, 14))
-        ctk.CTkLabel(sb, text=f"v{APP_VERSION}", font=F(10), text_color=FAINT).grid(row=4, column=0, pady=(0, 12))
-        self._update_badge = ctk.CTkButton(sb, text="● Atualizar disponível", height=30, corner_radius=8,
-                                           font=F(11, True), fg_color="transparent", hover_color=CARD3,
-                                           text_color=GREEN, command=self._open_update_from_badge)
-        self._update_badge.grid(row=5, column=0, padx=16, pady=(0, 12), sticky="we")
-        self._update_badge.grid_remove()
+
+        # ----- rodapé: versão + verificação de atualização (compacto)
+        foot = ctk.CTkFrame(sb, fg_color="transparent", height=1)
+        foot.grid(row=4, column=0, sticky="we", padx=16, pady=(0, 14))
+        ctk.CTkFrame(foot, height=1, fg_color=BORDER).pack(fill="x", pady=(0, 12))
+        ver_row = ctk.CTkFrame(foot, fg_color="transparent")
+        ver_row.pack(fill="x")
+        ctk.CTkLabel(ver_row, text=f"v{APP_VERSION}", font=F(11, True), text_color=FAINT).pack(side="left")
+        self._check_btn = ctk.CTkButton(
+            ver_row, text="Verificar", width=86, height=28, corner_radius=8,
+            fg_color=CARD2, hover_color=CARD3, text_color=TEXT,
+            border_width=1, border_color=BORDER, font=F(11, True),
+            command=self._manual_update_check)
+        self._check_btn.pack(side="right")
+        self._check_status = ctk.CTkLabel(foot, text="", font=F(11), text_color=MUTED, anchor="w",
+                                          justify="left", wraplength=196)
+        self._check_status.pack(fill="x", pady=(7, 0))
+        self._update_badge = ctk.CTkButton(foot, text="● Atualizar disponível", height=32, corner_radius=9,
+                                           font=F(11, True), fg_color=ACCENT, hover_color=ACCENT_H,
+                                           text_color="white", command=self._open_update_from_badge)
+        self._update_badge.pack(fill="x", pady=(8, 0))
+        self._update_badge.pack_forget()
 
     def select(self, key: str):
         if key == self.current_page:
@@ -347,11 +364,11 @@ class MainWindow:
         if scroll:
             inner = ctk.CTkScrollableFrame(outer, fg_color=BG, corner_radius=0,
                                            scrollbar_button_color=CARD3, scrollbar_button_hover_color=BORDER)
-            inner.pack(fill="both", expand=True, padx=(28, 12), pady=(24, 12))
+            inner.pack(fill="both", expand=True, padx=(30, 14), pady=(26, 14))
             inner.grid_columnconfigure(0, weight=1)
             return inner
         inner = ctk.CTkFrame(outer, fg_color=BG)
-        inner.pack(fill="both", expand=True, padx=28, pady=(24, 20))
+        inner.pack(fill="both", expand=True, padx=30, pady=(26, 22))
         return inner
 
     # ================================================================== painel
@@ -427,7 +444,7 @@ class MainWindow:
         w["pill"] = pill(c, "…")
         w["pill"].grid(row=0, column=2, padx=18, pady=(16, 10), sticky="e")
 
-        inner = ctk.CTkFrame(c, fg_color=CARD2, corner_radius=12)
+        inner = ctk.CTkFrame(c, fg_color=CARD2, corner_radius=10)
         inner.grid(row=1, column=0, columnspan=3, sticky="we", padx=18, pady=(0, 16))
         inner.grid_columnconfigure(0, weight=1)
         w["inner"] = inner
@@ -886,20 +903,20 @@ class MainWindow:
         w = ctk.CTkToplevel(self.root, fg_color=BG)
         self._login_win = w
         w.title("Conectar conta")
-        w.geometry("500x250")
+        w.geometry("500x252")
         w.resizable(False, False)
         w.transient(self.root)
         w.after(150, lambda: (w.lift(), w.focus_force()))
 
         ctk.CTkLabel(w, text="Conectar conta", font=F(20, True), text_color=TEXT).pack(
-            anchor="w", padx=26, pady=(22, 2))
+            anchor="w", padx=28, pady=(24, 3))
         ctk.CTkLabel(w, text="Uma janela separada da Twitch será aberta para você entrar e autorizar.",
-                     font=F(12), text_color=MUTED, wraplength=440).pack(anchor="w", padx=26, pady=(0, 16))
+                     font=F(12), text_color=MUTED, wraplength=444).pack(anchor="w", padx=28, pady=(0, 16))
         self._login_status = ctk.CTkLabel(w, text="", font=F(12), text_color=MUTED,
-                                          wraplength=440, justify="left")
-        self._login_status.pack(anchor="w", padx=26, pady=(0, 12))
+                                          wraplength=444, justify="left")
+        self._login_status.pack(anchor="w", padx=28, pady=(0, 14))
         self._login_btn = accent_button(w, "Entrar com a Twitch", self._login_embedded, width=220)
-        self._login_btn.pack(anchor="w", padx=26, pady=(0, 20))
+        self._login_btn.pack(anchor="w", padx=28, pady=(0, 20))
 
     def _set_login_busy(self, msg: str):
         self._login_status.configure(text=msg, text_color=MUTED)
@@ -914,7 +931,7 @@ class MainWindow:
         self._update_manifest = manifest
         if hasattr(self, "_update_badge"):
             self._update_badge.configure(text=f"Atualizar para v{manifest.version}")
-            self._update_badge.grid()
+            self._update_badge.pack(fill="x", pady=(8, 0))
         if self._update_visible():
             self.toast(f"Nova versão v{manifest.version} disponível — clique em Atualizar na barra lateral")
 
@@ -936,7 +953,7 @@ class MainWindow:
         btn = getattr(self, "_check_btn", None)
         if btn is not None:
             try:
-                btn.configure(state="normal", text="Verificar atualizações")
+                btn.configure(state="normal", text="Verificar")
             except Exception:
                 pass
         lbl = getattr(self, "_check_status", None)
@@ -981,23 +998,23 @@ class MainWindow:
         w.protocol("WM_DELETE_WINDOW", lambda: self._close_update())
 
         ctk.CTkLabel(w, text="Atualização disponível", font=F(20, True), text_color=TEXT).pack(
-            anchor="w", padx=26, pady=(22, 2))
+            anchor="w", padx=28, pady=(24, 3))
         ctk.CTkLabel(w, text=f"v{APP_VERSION}  →  v{manifest.version}", font=F(13, True),
-                     text_color=GREEN).pack(anchor="w", padx=26, pady=(0, 8))
+                     text_color=GREEN).pack(anchor="w", padx=28, pady=(0, 8))
         if manifest.notes:
             ctk.CTkLabel(w, text=manifest.notes, font=F(12), text_color=MUTED,
-                         wraplength=468, justify="left").pack(anchor="w", padx=26, pady=(0, 10))
+                         wraplength=464, justify="left").pack(anchor="w", padx=28, pady=(0, 10))
         self._update_status = ctk.CTkLabel(
             w, text=("" if frozen else "Modo desenvolvedor: a atualização é manual "
                                       "(git pull + build.bat) e reinicie o app."),
-            font=F(12), text_color=MUTED, wraplength=468, justify="left")
-        self._update_status.pack(anchor="w", padx=26, pady=(0, 10))
-        self._update_progress = ctk.CTkProgressBar(w, width=468, progress_color=GREEN, height=12)
+            font=F(12), text_color=MUTED, wraplength=464, justify="left")
+        self._update_status.pack(anchor="w", padx=28, pady=(0, 10))
+        self._update_progress = ctk.CTkProgressBar(w, width=464, progress_color=GREEN, height=12)
         self._update_progress.set(0)
-        self._update_progress.pack(anchor="w", padx=26, pady=(0, 14))
+        self._update_progress.pack(anchor="w", padx=28, pady=(0, 14))
 
         row = ctk.CTkFrame(w, fg_color="transparent")
-        row.pack(anchor="w", padx=26, pady=(0, 18))
+        row.pack(anchor="w", padx=28, pady=(0, 18))
         self._update_btn = accent_button(row, "Atualizar agora", self._start_update_download,
                                          width=170)
         self._update_btn.pack(side="left")
@@ -1038,7 +1055,7 @@ class MainWindow:
             self.app.skip_update_version(manifest.version)
             self._update_manifest = None
             if hasattr(self, "_update_badge"):
-                self._update_badge.grid_remove()
+                self._update_badge.pack_forget()
         self._close_update()
         self.toast("Não avisaremos sobre esta versão.", MUTED)
 
@@ -1216,20 +1233,8 @@ class MainWindow:
         row(channels, "Tempo que o canal fica pulado", "Duração ao usar \"Pular canal\" no painel.",
             num("skip_hours", 1, 72, "h"))
 
-        upd = section("Versão", f"Versão instalada: v{APP_VERSION}")
-
-        def upd_btn(parent):
-            fr = ctk.CTkFrame(parent, fg_color="transparent")
-            self._check_btn = ctk.CTkButton(
-                fr, text="Verificar atualizações", width=200, height=36, corner_radius=9,
-                fg_color=ACCENT, hover_color=ACCENT_H, font=F(12, True),
-                command=self._manual_update_check)
-            self._check_btn.pack(anchor="e")
-            self._check_status = ctk.CTkLabel(fr, text="", font=F(12), text_color=MUTED, anchor="e")
-            self._check_status.pack(anchor="e", pady=(6, 0))
-            return fr
-        row(upd, "Buscar nova versão", "Consulta o GitHub agora (sem esperar a checagem diária) "
-            "e abre o fluxo de atualização se houver uma nova versão.", upd_btn)
+        # A versão instalada e a checagem de atualizações ficam no rodapé da
+        # sidebar (acesso rápido em qualquer tela).
 
         foot = ctk.CTkFrame(p, fg_color="transparent")
         foot.grid(row=self._row_i, column=0, sticky="w", pady=(20, 10))

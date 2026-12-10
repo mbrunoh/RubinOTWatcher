@@ -7,6 +7,23 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.7.0] - 2026-12-09
+
+### Adicionado
+- Redesenho visual minimalista refinado (dark): paleta mais profunda e
+  consistente, cards/pills/botões/entradas com menor raio e hierarquia
+  tipográfica mais limpa em todas as telas (Painel, Canais, Contas,
+  Configurações e Log), mantendo 100% do funcionamento e os atalhos
+  existentes.
+
+### Alterado
+- A versão instalada e a verificação manual de atualizações foram movidas
+  para o rodapé da barra lateral (sempre visível): `vX.Y.Z` compacto com
+  botão **Verificar** ao lado, linha de status ("Procurando…" /
+  "Você já está na versão mais recente") e botão em destaque quando há
+  nova versão. A seção "Versão" saiu da página de Configurações.
+- Diálogos de login e de atualização com respiro e alinhamento refinados.
+
 ## [1.6.1] - 2026-12-09
 
 ### Corrigido
