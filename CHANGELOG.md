@@ -7,6 +7,13 @@ e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/): `MAJOR.MINOR.P
 O corpo da seção de cada versão é usado como notas da GitHub Release
 (ver `docs/ATUALIZACOES.md`, §5 e §9).
 
+## [1.6.1] - 2026-12-09
+
+### Corrigido
+- Faixa vazia no topo da janela: a linha do banner de erro tinha
+  `weight=1` e dividia o espaço extra com a página; agora só a página
+  recebe o espaço vertical e o conteúdo encosta no topo.
+
 ## [1.6.0] - 2026-12-09
 
 ### Adicionado

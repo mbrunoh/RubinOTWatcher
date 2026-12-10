@@ -148,14 +148,15 @@ class MainWindow:
         self._build_sidebar()
         self.content = ctk.CTkFrame(self.root, fg_color=BG, corner_radius=0)
         self.content.grid(row=0, column=1, sticky="nsew")
-        self.content.grid_rowconfigure(0, weight=1)
+        # Linha 0 = banner (sem weight: com weight=1 ela dividia o espaço
+        # extra com a página e sobrava uma faixa vazia no topo mesmo com o
+        # banner recolhido). Linha 1 = página, dona de todo o espaço vertical.
+        self.content.grid_rowconfigure(0, weight=0)
+        self.content.grid_rowconfigure(1, weight=1)
         self.content.grid_columnconfigure(0, weight=1)
         self._refresh_tick = 0
-        # O banner vive na linha 0, mas a linha não pode reter altura quando
-        # ele está recolhido: minsize=0 sozinho não vence o height=36 pedido
-        # no momento do grid() inicial (Tk mantém o tamanho requisitado e
-        # sobra uma faixa vazia de 36px no topo — o "quadrado" vazio).
-        # Por isso o banner só é griddado quando aparece (ver _show_error_banner).
+        # O banner só é griddado quando aparece (ver _show_error_banner);
+        # recolhido, a linha 0 tem altura 0 e a página encosta no topo.
         self._error_banner = ctk.CTkFrame(self.content, fg_color=RED, corner_radius=0, height=36)
         self._error_lbl = ctk.CTkLabel(self._error_banner, text="", font=F(12, True),
                                        text_color="white", anchor="w")
